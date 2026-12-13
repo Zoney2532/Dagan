@@ -1,0 +1,7 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(?:app|routes|tests|mobile|\.git|\.env[^/]*|bootstrap\.php|fitness_tracker\.sql|README\.md)(?:/|$) - [F,L,NC]
+RewriteRule ^public/ - [L]
+RewriteRule ^assets/(.*)$ public/assets/$1 [L]
+RewriteRule ^$ public/index.php?__route=/ [QSA,L]
+RewriteRule ^(.+)$ public/index.php?__route=/$1 [QSA,L]
