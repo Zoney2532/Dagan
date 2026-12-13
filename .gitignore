@@ -7,6 +7,12 @@
 .buildlog/
 .history
 
+# Local application configuration
+.env
+.env.*
+!.env.example
+!mobile/pubspec.lock
+
 # Flutter repo-specific
 /bin/cache/
 /bin/internal/bootstrap.bat
