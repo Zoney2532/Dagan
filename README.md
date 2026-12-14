@@ -1,6 +1,11 @@
 # Dagan
 
-Dagan is a locally hosted fitness activity app with a custom PHP MVC website/API and a native Flutter client for Android and iOS. The first implementation focuses on the Strava-style core: accounts, activity logging, visibility controls, follow-based feeds, kudos, and comments.
+Dagan is a locally hosted fitness activity tracking application consisting of a custom PHP MVC website/API and a native Flutter mobile application for Android.
+The platform allows users to create accounts, record fitness activities, track GPS routes, manage activity visibility, follow other users, view activity feeds, give kudos, and post comments.
+Dagan is designed to work across two platforms:
+Website: Accessible through a web browser using PHP, HTML, CSS, JavaScript, and MariaDB.
+Android Mobile Application: Built with Flutter and Dart, connecting to the same PHP REST API and database used by the website.
+The initial implementation focuses on essential Strava-style fitness and social features.kudos, and comments.
 
 ## Database review
 
