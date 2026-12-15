@@ -141,6 +141,7 @@ class _DaganHomePageState extends State<DaganHomePage> {
   final TextEditingController _login = TextEditingController();
   final TextEditingController _password = TextEditingController();
   bool _signedIn = false;
+  bool _passwordVisible = false;
   bool _loading = false;
   String? _error;
   List<Map<String, dynamic>> _activities = [];
@@ -242,7 +243,21 @@ class _DaganHomePageState extends State<DaganHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dagan', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/images/dagan-logo.jpg',
+                width: 40,
+                height: 40,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Text('Dagan', style: TextStyle(fontWeight: FontWeight.w800)),
+          ],
+        ),
         actions: [
           if (_signedIn)
             IconButton(
@@ -299,12 +314,23 @@ class _DaganHomePageState extends State<DaganHomePage> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: _password,
-                    obscureText: true,
                     onSubmitted: (_) => _signIn(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Password',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+                        onPressed: () => setState(
+                          () => _passwordVisible = !_passwordVisible,
+                        ),
+                        icon: Icon(
+                          _passwordVisible
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
                     ),
+                    obscureText: !_passwordVisible,
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 14),

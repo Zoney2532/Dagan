@@ -9,7 +9,10 @@
 </head>
 <body>
 <header class="site-header">
-    <a class="brand" href="<?= e(url('/')) ?>"><span class="brand-mark">D</span> Dagan</a>
+    <a class="brand" href="<?= e(url('/')) ?>">
+        <img class="brand-logo" src="<?= e(url('assets/images/dagan-logo.jpg')) ?>" alt="">
+        Dagan
+    </a>
     <?php if (!empty($user)): ?>
         <nav class="main-nav" aria-label="Main navigation">
             <a href="<?= e(url('/')) ?>">Feed</a>

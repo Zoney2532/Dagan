@@ -7,7 +7,7 @@ a{color:inherit;text-decoration:none}
 button,input,textarea,select{font:inherit}
 .site-header{height:76px;padding:0 max(calc((100vw - 1180px)/2),24px);background:#fff;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
 .brand{font-weight:800;font-size:21px;letter-spacing:-.7px;display:flex;align-items:center;gap:9px}
-.brand-mark{background:var(--orange);color:white;display:grid;place-items:center;width:31px;height:31px;border-radius:10px;font-size:17px}
+.brand-logo{display:block;width:46px;height:46px;object-fit:cover;border-radius:8px}
 .main-nav{display:flex;align-items:center;gap:28px;color:#58635e;font-weight:600}
 .main-nav a:hover,.nav-link:hover{color:var(--orange)}
 .main-nav form{margin:0}
@@ -51,6 +51,15 @@ button,input,textarea,select{font:inherit}
 .form-stack label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#35413b}
 .form-stack input,.form-stack textarea,.form-stack select{width:100%;padding:12px 13px;border:1px solid #dfe4df;border-radius:8px;background:#fff;color:var(--ink);outline:none}
 .form-stack input:focus,.form-stack textarea:focus,.form-stack select:focus,.comment-form input:focus{border-color:var(--green);box-shadow:0 0 0 3px #146b5517}
+.password-field{position:relative;display:block}
+.password-field input{padding-right:56px}
+.password-toggle{position:absolute;top:50%;right:4px;transform:translateY(-50%);display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:6px;background:transparent;color:#69736e;cursor:pointer}
+.password-toggle:hover,.password-toggle:focus-visible{color:var(--green);background:#146b5510}
+.password-toggle:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.password-icon{width:22px;height:22px;fill:currentColor}
+.password-icon-hide{display:none}
+.password-toggle[aria-pressed="true"] .password-icon-show{display:none}
+.password-toggle[aria-pressed="true"] .password-icon-hide{display:block}
 .field-hint{float:right;color:var(--muted);font-weight:400}
 .auth-switch{margin:22px 0 0;text-align:center;color:var(--muted);font-size:13px}
 .auth-switch a{color:var(--green);font-weight:700}
