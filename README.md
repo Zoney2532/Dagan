@@ -39,7 +39,7 @@ Run the PHP checks with `C:\xampp\php\php.exe tests\ActivityInputTest.php` and `
 - Public, followers-only, and private activity visibility.
 - Discover/follow athletes, toggle kudos, and post comments.
 - JSON API under `/api/v1` for authentication, current-user lookup, activity feed/create/detail, kudos/comments, and athlete discovery/following.
-- Flutter sign-in, activity feed, kudos, manual activity logging, and foreground GPS route recording using the same API.
+- Flutter sign-in, personalized activity feed with activity details, kudos and comments, manual activity logging, and foreground GPS route recording using the same API.
 
 The mobile app records GPS while it is open; it does not yet track in the background. Android and iOS development settings permit HTTP for local servers; configure HTTPS and tighten cleartext/transport-security settings before distributing a production build. Nutrition, training plans/workout logging, goals, sleep, hydration, measurements, notifications, and advanced Strava features are represented in parts of the database but are not yet exposed in the application.
 

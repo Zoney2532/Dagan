@@ -36,7 +36,8 @@ class DaganApi {
 
     final response = await request.close();
     for (final cookie in response.cookies) {
-      if (cookie.value.isEmpty || cookie.expires?.isBefore(DateTime.now()) == true) {
+      if (cookie.value.isEmpty ||
+          cookie.expires?.isBefore(DateTime.now()) == true) {
         _cookies.remove(cookie.name);
       } else {
         _cookies[cookie.name] = cookie.value;
@@ -46,10 +47,10 @@ class DaganApi {
     final text = await response.transform(utf8.decoder).join();
     final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded is Map<String, dynamic>
-          ? decoded['error']?.toString()
-          : null;
-      throw HttpException(message ?? 'Request failed (${response.statusCode}).');
+      final message =
+          decoded is Map<String, dynamic> ? decoded['error']?.toString() : null;
+      throw HttpException(
+          message ?? 'Request failed (${response.statusCode}).');
     }
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('The server returned an invalid response.');
@@ -57,18 +58,25 @@ class DaganApi {
     return decoded;
   }
 
-  Future<void> login(String login, String password) async {
-    await _request('POST', '/auth/login', body: {
+  Future<Map<String, dynamic>> login(String login, String password) async {
+    final response = await _request('POST', '/auth/login', body: {
       'login': login,
       'password': password,
     });
+    final user = response['user'];
+    if (user is! Map<String, dynamic>) {
+      throw const FormatException(
+          'The server returned an invalid user profile.');
+    }
+    return user;
   }
 
   Future<List<Map<String, dynamic>>> activities() async {
     final response = await _request('GET', '/activities');
     final items = response['activities'];
     if (items is! List) {
-      throw const FormatException('The server returned an invalid activity feed.');
+      throw const FormatException(
+          'The server returned an invalid activity feed.');
     }
     return items.cast<Map<String, dynamic>>();
   }
@@ -94,6 +102,14 @@ class DaganApi {
 
   Future<void> kudos(int activityId) async {
     await _request('POST', '/activities/$activityId/kudos');
+  }
+
+  Future<void> comment(int activityId, String body) async {
+    await _request(
+      'POST',
+      '/activities/$activityId/comments',
+      body: {'body': body},
+    );
   }
 
   Future<void> logout() async {
@@ -140,10 +156,13 @@ class _DaganHomePageState extends State<DaganHomePage> {
   final DaganApi _api = DaganApi();
   final TextEditingController _login = TextEditingController();
   final TextEditingController _password = TextEditingController();
+  final Map<int, TextEditingController> _commentInputs = {};
+  final Set<int> _commentSubmitting = {};
   bool _signedIn = false;
   bool _passwordVisible = false;
   bool _loading = false;
   String? _error;
+  Map<String, dynamic>? _user;
   List<Map<String, dynamic>> _activities = [];
 
   Future<void> _signIn() async {
@@ -152,11 +171,12 @@ class _DaganHomePageState extends State<DaganHomePage> {
       _error = null;
     });
     try {
-      await _api.login(_login.text.trim(), _password.text);
+      final user = await _api.login(_login.text.trim(), _password.text);
       final activities = await _api.activities();
       if (!mounted) return;
       setState(() {
         _signedIn = true;
+        _user = user;
         _activities = activities;
       });
     } catch (error) {
@@ -216,12 +236,39 @@ class _DaganHomePageState extends State<DaganHomePage> {
     }
   }
 
+  Future<void> _postComment(Map<String, dynamic> activity) async {
+    final activityId = int.parse(activity['activity_id'].toString());
+    final controller = _commentInputs.putIfAbsent(
+      activityId,
+      TextEditingController.new,
+    );
+    final body = controller.text.trim();
+    if (body.isEmpty || _commentSubmitting.contains(activityId)) return;
+
+    setState(() {
+      _commentSubmitting.add(activityId);
+      _error = null;
+    });
+    try {
+      await _api.comment(activityId, body);
+      controller.clear();
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _commentSubmitting.remove(activityId));
+      }
+    }
+  }
+
   Future<void> _signOut() async {
     try {
       await _api.logout();
       if (mounted) {
         setState(() {
           _signedIn = false;
+          _user = null;
           _activities = [];
           _password.clear();
         });
@@ -236,6 +283,9 @@ class _DaganHomePageState extends State<DaganHomePage> {
     _api.close();
     _login.dispose();
     _password.dispose();
+    for (final controller in _commentInputs.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -274,13 +324,6 @@ class _DaganHomePageState extends State<DaganHomePage> {
         ],
       ),
       body: _signedIn ? _feed() : _signInForm(),
-      floatingActionButton: _signedIn
-          ? FloatingActionButton.extended(
-              onPressed: _loading ? null : _showActivityForm,
-              icon: const Icon(Icons.add),
-              label: const Text('Log activity'),
-            )
-          : null,
     );
   }
 
@@ -319,7 +362,9 @@ class _DaganHomePageState extends State<DaganHomePage> {
                       labelText: 'Password',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+                        tooltip: _passwordVisible
+                            ? 'Hide password'
+                            : 'Show password',
                         onPressed: () => setState(
                           () => _passwordVisible = !_passwordVisible,
                         ),
@@ -368,24 +413,128 @@ class _DaganHomePageState extends State<DaganHomePage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(_error!, style: const TextStyle(color: Colors.red)),
             ),
-          Text('Your activity feed',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  )),
-          const SizedBox(height: 12),
+          const Text(
+            'YOUR COMMUNITY',
+            style: TextStyle(
+              color: Color(0xFFFC4C02),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.6,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Good to see you, ${_greetingName()}.',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            "Here's what your crew has been up to.",
+            style: TextStyle(color: Color(0xFF75807B)),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _loading ? null : _showActivityForm,
+            icon: const Icon(Icons.add),
+            label: const Text('Log activity'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFC4C02),
+              foregroundColor: Colors.white,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+          ),
+          const SizedBox(height: 20),
           if (_loading && _activities.isEmpty)
             const Center(child: CircularProgressIndicator())
           else if (_activities.isEmpty)
-            const Card(
-              color: Colors.white,
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Your feed is ready. Log your first activity or follow an athlete.'),
-              ),
-            )
+            _emptyFeedCard()
           else
             ..._activities.map(_activityCard),
+          const SizedBox(height: 4),
+          _dashboardTip(),
         ],
+      ),
+    );
+  }
+
+  String _greetingName() {
+    final firstName = (_user?['first_name'] ?? '').toString().trim();
+    if (firstName.isNotEmpty) return firstName;
+    final username = (_user?['username'] ?? '').toString().trim();
+    return username.isEmpty ? 'there' : username;
+  }
+
+  Widget _emptyFeedCard() {
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE6E9E4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Icon(Icons.north_east, color: Color(0xFFFC4C02), size: 30),
+            const SizedBox(height: 12),
+            Text(
+              'Your feed starts here',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Log your first activity or follow an athlete to see their public and followers-only activities.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF75807B)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dashboardTip() {
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE6E9E4)),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'KEEP MOVING',
+              style: TextStyle(
+                color: Color(0xFFFC4C02),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.6,
+              ),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Make today count.',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+            SizedBox(height: 6),
+            Text(
+              'Every logged activity adds to your story. Your visibility is always in your control.',
+              style: TextStyle(color: Color(0xFF75807B)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -403,53 +552,235 @@ class _DaganHomePageState extends State<DaganHomePage> {
     final viewerKudos = activity['viewer_kudos'] == 1 ||
         activity['viewer_kudos'] == true ||
         int.tryParse(activity['viewer_kudos'].toString()) == 1;
-    final kudosCount =
-        int.tryParse(activity['kudos_count'].toString()) ?? 0;
+    final kudosCount = int.tryParse(activity['kudos_count'].toString()) ?? 0;
+    final activityId = int.parse(activity['activity_id'].toString());
+    final username = (activity['username'] ?? '').toString();
+    final privacy = (activity['privacy'] ?? '').toString();
+    final elevation = double.tryParse(activity['elevation_gain_m'].toString());
+    final comments = activity['comments'] is List
+        ? (activity['comments'] as List)
+            .whereType<Map<String, dynamic>>()
+            .toList()
+        : <Map<String, dynamic>>[];
+    final commentCount =
+        int.tryParse(activity['comments_count'].toString()) ?? comments.length;
+    final commentController = _commentInputs.putIfAbsent(
+      activityId,
+      TextEditingController.new,
+    );
 
     return Card(
       color: Colors.white,
+      elevation: 0,
       margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE6E9E4)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(17),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('@${activity['username']} · ${activity['sport_type']}',
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(height: 5),
-            Text(activity['title'].toString(),
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-            if ((activity['description'] ?? '').toString().isNotEmpty) ...[
-              const SizedBox(height: 5),
-              Text(activity['description'].toString()),
-            ],
-            const SizedBox(height: 18),
             Row(
               children: [
-                _stat('${distance.toStringAsFixed(2)} km', 'DISTANCE'),
-                const SizedBox(width: 26),
-                _stat(time, 'MOVING TIME'),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Give kudos',
-                  onPressed: () => _giveKudos(activity),
-                  icon: Icon(viewerKudos ? Icons.favorite : Icons.favorite_border,
-                      color: viewerKudos
-                          ? Theme.of(context).colorScheme.primary
-                          : null),
+                CircleAvatar(
+                  radius: 19,
+                  backgroundColor: const Color(0xFFE8F3EE),
+                  child: Text(
+                    username.isEmpty ? '?' : username[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: Color(0xFF146B55),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-                Text('$kudosCount'),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        username,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        _formatActivityDate(activity['started_at']),
+                        style: const TextStyle(
+                          color: Color(0xFF75807B),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (privacy.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF2F4F1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      privacy,
+                      style: const TextStyle(
+                        color: Color(0xFF69736E),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
               ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              activity['sport_type'].toString().toUpperCase(),
+              style: const TextStyle(
+                color: Color(0xFFFC4C02),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.3,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              activity['title'].toString(),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            if ((activity['description'] ?? '').toString().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                activity['description'].toString(),
+                style: const TextStyle(color: Color(0xFF5D6862)),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _stat(distance.toStringAsFixed(2), 'KM'),
+                ),
+                Expanded(child: _stat(time, 'TIME')),
+                if (elevation != null)
+                  Expanded(
+                    child: _stat(elevation.toStringAsFixed(0), 'METERS UP'),
+                  ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1, color: Color(0xFFEDF0EC)),
+            ),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => _giveKudos(activity),
+                  icon: Icon(
+                    viewerKudos ? Icons.favorite : Icons.favorite_border,
+                    color: viewerKudos ? const Color(0xFFFC4C02) : null,
+                    size: 19,
+                  ),
+                  label: Text('Kudos $kudosCount'),
+                  style: TextButton.styleFrom(
+                    foregroundColor:
+                        viewerKudos ? const Color(0xFFFC4C02) : null,
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Icon(
+                  Icons.mode_comment_outlined,
+                  size: 17,
+                  color: Colors.grey.shade600,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  '$commentCount comments',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                ),
+              ],
+            ),
+            for (final comment in comments)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: RichText(
+                  text: TextSpan(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: const Color(0xFF58635E),
+                        ),
+                    children: [
+                      TextSpan(
+                        text: '${comment['username']} ',
+                        style: const TextStyle(
+                          color: Color(0xFF17211F),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextSpan(text: comment['body']?.toString() ?? ''),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: commentController,
+              maxLength: 1000,
+              onSubmitted: (_) => _postComment(activity),
+              decoration: InputDecoration(
+                hintText: 'Leave some encouragement…',
+                counterText: '',
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                suffixIcon: IconButton(
+                  tooltip: 'Post comment',
+                  onPressed: _commentSubmitting.contains(activityId)
+                      ? null
+                      : () => _postComment(activity),
+                  icon: const Icon(Icons.send, size: 18),
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  String _formatActivityDate(dynamic value) {
+    final raw = value?.toString() ?? '';
+    if (raw.isEmpty) return '';
+    var normalized = raw.replaceFirst(' ', 'T');
+    if (!RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(normalized)) {
+      normalized = '${normalized}Z';
+    }
+    final date = DateTime.tryParse(normalized)?.toUtc();
+    if (date == null) return raw;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour < 12 ? 'AM' : 'PM';
+    return '${months[date.month - 1]} ${date.day}, ${date.year} · '
+        '$hour:$minute $period UTC';
   }
 
   Widget _stat(String value, String label) {
@@ -626,7 +957,9 @@ class _GpsTrackPageState extends State<GpsTrackPage> {
         ..reset()
         ..start();
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _elapsedSeconds = _stopwatch.elapsed.inSeconds);
+        if (mounted) {
+          setState(() => _elapsedSeconds = _stopwatch.elapsed.inSeconds);
+        }
       });
       setState(() {
         _recording = true;
@@ -641,7 +974,9 @@ class _GpsTrackPageState extends State<GpsTrackPage> {
       ).listen(
         _onPosition,
         onError: (Object error) {
-          if (mounted) setState(() => _error = 'Unable to read GPS location: $error');
+          if (mounted) {
+            setState(() => _error = 'Unable to read GPS location: $error');
+          }
         },
       );
     } catch (error) {

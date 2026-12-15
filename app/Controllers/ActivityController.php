@@ -98,7 +98,17 @@ final class ActivityController
     public function apiFeed(): void
     {
         $user = require_user();
-        Response::json(['activities' => Activity::feedFor((int) $user['user_id'])]);
+        $activities = Activity::feedFor((int) $user['user_id']);
+        $comments = Activity::commentsForActivities(array_map(
+            static fn (array $activity): int => (int) $activity['activity_id'],
+            $activities
+        ));
+        foreach ($activities as &$activity) {
+            $activity['comments'] = $comments[(int) $activity['activity_id']] ?? [];
+        }
+        unset($activity);
+
+        Response::json(['activities' => $activities]);
     }
 
     public function apiStore(): void
