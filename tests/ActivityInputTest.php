@@ -10,6 +10,8 @@ $valid = [
     'title' => 'Lunch run',
     'distance_m' => 5000,
     'moving_time_seconds' => 1500,
+    'elevation_gain_m' => 42,
+    'avg_heart_rate' => 150,
     'privacy' => 'followers',
     'started_at' => '2026-03-10T11:00:00+08:00',
     'points' => [
@@ -19,6 +21,8 @@ $valid = [
 
 $activity = ActivityInput::validate($valid);
 if ($activity['activity']['distance_m'] !== 5000.0
+    || $activity['activity']['elevation_gain_m'] !== null
+    || $activity['activity']['avg_heart_rate'] !== null
     || $activity['activity']['started_at'] !== '2026-03-10 03:00:00'
     || count($activity['points']) !== 1
     || $activity['points'][0]['sequence_no'] !== 1) {
@@ -42,19 +46,11 @@ foreach ($invalidCases as $invalid) {
     throw new RuntimeException('Invalid activity input was accepted.');
 }
 
-$webInput = $valid;
-$webInput['distance_km'] = 5;
-unset($webInput['distance_m']);
-$webActivity = ActivityInput::validate($webInput, true);
-if ($webActivity['activity']['distance_m'] !== 5000.0) {
-    throw new RuntimeException('Kilometres were not converted to metres.');
-}
-
 $distanceRejected = false;
 try {
-    $tooFar = $webInput;
-    $tooFar['distance_km'] = 1001;
-    ActivityInput::validate($tooFar, true);
+    $tooFar = $valid;
+    $tooFar['distance_m'] = 1000001;
+    ActivityInput::validate($tooFar);
 } catch (InvalidArgumentException) {
     $distanceRejected = true;
 }

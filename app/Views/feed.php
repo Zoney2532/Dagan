@@ -28,9 +28,8 @@
                     <h2><?= e($activity['title']) ?></h2>
                     <?php if (!empty($activity['description'])): ?><p class="activity-description"><?= e($activity['description']) ?></p><?php endif; ?>
                     <div class="stats-row">
-                        <div><strong><?= number_format((float) $activity['distance_m'] / 1000, 2) ?></strong><span>KM</span></div>
+                        <div><strong><?= number_format((float) $activity['distance_m'], 0) ?></strong><span>M</span></div>
                         <div><strong><?= gmdate('G:i:s', (int) $activity['moving_time_seconds']) ?></strong><span>TIME</span></div>
-                        <?php if ($activity['elevation_gain_m'] !== null): ?><div><strong><?= number_format((float) $activity['elevation_gain_m'], 0) ?></strong><span>METERS UP</span></div><?php endif; ?>
                     </div>
                 </div>
                 <div class="activity-actions">
@@ -39,6 +38,12 @@
                         <button class="action-button<?= (int) $activity['viewer_kudos'] === 1 ? ' is-active' : '' ?>" type="submit"><?= (int) $activity['viewer_kudos'] === 1 ? '♥' : '♡' ?> Kudos <span><?= e($activity['kudos_count']) ?></span></button>
                     </form>
                     <span class="comment-count">◌ <?= e($activity['comments_count']) ?> comments</span>
+                    <?php if ((int) $activity['user_id'] === (int) $user['user_id']): ?>
+                        <form class="activity-delete-form" method="post" action="<?= e(url('/activities/' . $activity['activity_id'] . '/delete')) ?>" onsubmit="return confirm('Delete this activity? This cannot be undone.');">
+                            <input type="hidden" name="_csrf_token" value="<?= e(csrf_token()) ?>">
+                            <button class="action-button action-button-danger" type="submit">Delete</button>
+                        </form>
+                    <?php endif; ?>
                 </div>
                 <?php foreach ($comments[(int) $activity['activity_id']] ?? [] as $comment): ?>
                     <p class="activity-comment"><strong><?= e($comment['username']) ?></strong> <?= e($comment['body']) ?></p>

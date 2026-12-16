@@ -26,15 +26,20 @@ Requirements: XAMPP with PHP 8.3+ (`pdo_mysql` enabled), MariaDB/MySQL, and Flut
 
    `10.0.2.2` points to the host machine from the Android emulator. For a physical device, use the computer's LAN address instead, ensure Apache is reachable on the network, and use HTTPS outside a trusted local development setup. The API base URL can be changed at build/run time; no server secret is embedded in the app.
 
-Run the PHP checks with `C:\xampp\php\php.exe tests\ActivityInputTest.php` and `C:\xampp\php\php.exe tests\DatabaseIntegrationTest.php`. The database integration test creates a uniquely named temporary account and removes it when finished. Run `flutter analyze` from `mobile`; build Android with `flutter build apk --debug` when the Android SDK is installed.
+Run the PHP checks with `C:\xampp\php\php.exe tests\ActivityInputTest.php`, `C:\xampp\php\php.exe tests\LiveSessionInputTest.php`, and `C:\xampp\php\php.exe tests\DatabaseIntegrationTest.php`. The database integration test creates temporary accounts and removes them when finished. Run `flutter analyze` from `mobile`; build Android with `flutter build apk --debug` when the Android SDK is installed.
 
 ## Available features
 
 - Website registration, sign-in/sign-out, responsive activity feed, and manual activity logging.
+- Website and Flutter profile editing for username, email, first/last name, and password changes.
+- Activity distance is entered and displayed in meters; elevation gain and average heart rate are no longer part of activity logging.
 - Public, followers-only, and private activity visibility.
-- Discover/follow athletes, toggle kudos, and post comments.
-- JSON API under `/api/v1` for authentication, current-user lookup, activity feed/create/detail, kudos/comments, and athlete discovery/following.
-- Flutter sign-in, personalized activity feed with activity details, kudos and comments, manual activity logging, and foreground GPS route recording using the same API.
+- Discover/follow athletes, toggle kudos, post comments, and delete your own activities from the website feed.
+- JSON API under `/api/v1` for authentication, activity feed/create/detail and owner-only deletion, kudos/comments, athlete discovery/following, and privacy-filtered live GPS sessions.
+- Flutter account creation and sign-in, personalized activity feed, athlete discovery and following, kudos and comments, activity deletion, manual activity logging, and foreground GPS recording with live route maps.
+- GPS recordings can be shared live with the same public/followers/private audience selected for the activity. Sharing ends atomically when the activity is saved, or immediately when recording is discarded. Website and mobile live maps use OpenStreetMap tiles; route coordinates are served by Dagan, while tile requests reveal the approximate map area being viewed.
+
+For an existing database, run `database/migrations/20260302_create_live_sessions.sql` once in phpMyAdmin or the MariaDB client before using live tracking. Fresh installs include these tables in `fitness_tracker.sql`.
 
 The mobile app records GPS while it is open; it does not yet track in the background. Android and iOS development settings permit HTTP for local servers; configure HTTPS and tighten cleartext/transport-security settings before distributing a production build. Nutrition, training plans/workout logging, goals, sleep, hydration, measurements, notifications, and advanced Strava features are represented in parts of the database but are not yet exposed in the application.
 

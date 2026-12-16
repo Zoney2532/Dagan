@@ -27,19 +27,11 @@
                 </label>
             </div>
             <div class="form-grid">
-                <label>Distance (km)
-                    <input name="distance_km" type="number" min="0" max="1000" step="0.01" value="<?= e($form['distance_km'] ?? '0') ?>">
+                <label>Distance (m)
+                    <input name="distance_m" type="number" min="0" max="1000000" step="1" value="<?= e($form['distance_m'] ?? '0') ?>">
                 </label>
                 <label>Moving time (seconds)
                     <input name="moving_time_seconds" type="number" min="0" step="1" value="<?= e($form['moving_time_seconds'] ?? '0') ?>">
-                </label>
-            </div>
-            <div class="form-grid">
-                <label>Elevation gain (m)
-                    <input name="elevation_gain_m" type="number" min="0" step="0.1" value="<?= e($form['elevation_gain_m'] ?? '') ?>">
-                </label>
-                <label>Average heart rate (bpm)
-                    <input name="avg_heart_rate" type="number" min="1" max="65535" step="1" value="<?= e($form['avg_heart_rate'] ?? '') ?>">
                 </label>
             </div>
             <label>Started at

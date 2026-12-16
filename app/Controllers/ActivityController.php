@@ -46,7 +46,7 @@ final class ActivityController
         $user = require_user();
         $input = $_POST;
         try {
-            $validated = ActivityInput::validate($input, true);
+            $validated = ActivityInput::validate($input);
             Activity::create((int) $user['user_id'], $validated['activity'], $validated['points']);
         } catch (InvalidArgumentException $error) {
             http_response_code(422);
@@ -95,6 +95,18 @@ final class ActivityController
         Response::redirect('/');
     }
 
+    public function delete(string $activityId): void
+    {
+        verify_csrf();
+        $user = require_user();
+        if (!Activity::deleteOwned((int) $activityId, (int) $user['user_id'])) {
+            http_response_code(404);
+            echo 'Activity not found';
+            return;
+        }
+        Response::redirect('/');
+    }
+
     public function apiFeed(): void
     {
         $user = require_user();
@@ -114,13 +126,36 @@ final class ActivityController
     public function apiStore(): void
     {
         $user = require_user();
+        $input = request_json();
         try {
-            $validated = ActivityInput::validate(request_json());
+            $validated = ActivityInput::validate($input);
         } catch (InvalidArgumentException $error) {
             Response::json(['error' => $error->getMessage()], 422);
         }
-        $id = Activity::create((int) $user['user_id'], $validated['activity'], $validated['points']);
+        $liveSessionId = null;
+        if (isset($input['live_session_id'])) {
+            $parsedSessionId = filter_var($input['live_session_id'], FILTER_VALIDATE_INT);
+            if ($parsedSessionId === false || $parsedSessionId < 1) {
+                Response::json(['error' => 'The live session is invalid.'], 422);
+            }
+            $liveSessionId = $parsedSessionId;
+        }
+        $id = Activity::create(
+            (int) $user['user_id'],
+            $validated['activity'],
+            $validated['points'],
+            $liveSessionId
+        );
         Response::json(['activity_id' => $id], 201);
+    }
+
+    public function apiDelete(string $activityId): void
+    {
+        $user = require_user();
+        if (!Activity::deleteOwned((int) $activityId, (int) $user['user_id'])) {
+            Response::json(['error' => 'Activity not found.'], 404);
+        }
+        Response::json(['deleted' => true]);
     }
 
     public function apiShow(string $activityId): void
