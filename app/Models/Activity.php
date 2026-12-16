@@ -102,7 +102,12 @@ final class Activity
         return $comments;
     }
 
-    public static function create(int $userId, array $activity, array $points = []): int
+    public static function create(
+        int $userId,
+        array $activity,
+        array $points = [],
+        ?int $liveSessionId = null
+    ): int
     {
         $pdo = Database::connection();
         $pdo->beginTransaction();
@@ -145,6 +150,13 @@ final class Activity
                 }
             }
 
+            if ($liveSessionId !== null) {
+                $endLiveSession = $pdo->prepare(
+                    'DELETE FROM live_sessions WHERE live_session_id = ? AND user_id = ?'
+                );
+                $endLiveSession->execute([$liveSessionId, $userId]);
+            }
+
             $pdo->commit();
             return $activityId;
         } catch (\Throwable $error) {
@@ -153,6 +165,15 @@ final class Activity
             }
             throw $error;
         }
+    }
+
+    public static function deleteOwned(int $activityId, int $userId): bool
+    {
+        $statement = Database::connection()->prepare(
+            'DELETE FROM activities WHERE activity_id = ? AND user_id = ?'
+        );
+        $statement->execute([$activityId, $userId]);
+        return $statement->rowCount() > 0;
     }
 
     public static function toggleKudos(int $activityId, int $userId): bool

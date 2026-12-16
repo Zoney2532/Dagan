@@ -14,7 +14,7 @@ final class ActivityInput
     private const SPORTS = ['run', 'ride', 'walk', 'hike', 'workout'];
     private const PRIVACY = ['public', 'followers', 'private'];
 
-    public static function validate(array $input, bool $distanceIsKilometres = false): array
+    public static function validate(array $input): array
     {
         $sport = $input['sport_type'] ?? '';
         $title = trim((string) ($input['title'] ?? ''));
@@ -33,26 +33,13 @@ final class ActivityInput
             throw new InvalidArgumentException('Choose a supported privacy setting.');
         }
 
-        $distance = self::number($input[$distanceIsKilometres ? 'distance_km' : 'distance_m'] ?? 0, 'Distance');
-        $maxDistance = $distanceIsKilometres ? 1000 : 1000000;
-        if ($distance < 0 || $distance > $maxDistance) {
+        $distance = self::number($input['distance_m'] ?? 0, 'Distance');
+        if ($distance < 0 || $distance > 1000000) {
             throw new InvalidArgumentException('Distance is outside the supported range.');
-        }
-        if ($distanceIsKilometres) {
-            $distance *= 1000;
         }
         $movingTime = self::integer($input['moving_time_seconds'] ?? 0, 'Moving time');
         if ($movingTime < 0 || $movingTime > 31536000) {
             throw new InvalidArgumentException('Moving time is outside the supported range.');
-        }
-
-        $elevation = self::optionalNumber($input['elevation_gain_m'] ?? null, 'Elevation gain');
-        $heartRate = self::optionalInteger($input['avg_heart_rate'] ?? null, 'Average heart rate');
-        if ($elevation !== null && ($elevation < 0 || $elevation > 999999)) {
-            throw new InvalidArgumentException('Elevation gain must be a non-negative number.');
-        }
-        if ($heartRate !== null && ($heartRate < 1 || $heartRate > 65535)) {
-            throw new InvalidArgumentException('Average heart rate must be between 1 and 65,535 bpm.');
         }
 
         $startedAt = self::dateTime((string) ($input['started_at'] ?? ''));
@@ -93,8 +80,8 @@ final class ActivityInput
                 'description' => $description === '' ? null : $description,
                 'distance_m' => $distance,
                 'moving_time_seconds' => $movingTime,
-                'elevation_gain_m' => $elevation,
-                'avg_heart_rate' => $heartRate,
+                'elevation_gain_m' => null,
+                'avg_heart_rate' => null,
                 'privacy' => $privacy,
                 'started_at' => $startedAt,
             ],
@@ -151,11 +138,4 @@ final class ActivityInput
         return $integer;
     }
 
-    private static function optionalInteger(mixed $value, string $label): ?int
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        return self::integer($value, $label);
-    }
 }

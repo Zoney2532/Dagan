@@ -38,6 +38,61 @@ final class User
         return (int) Database::connection()->lastInsertId();
     }
 
+    public static function updateProfile(int $userId, array $profile): void
+    {
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $statement = $pdo->prepare(
+                'SELECT password_hash FROM users WHERE user_id = ? AND is_active = 1 FOR UPDATE'
+            );
+            $statement->execute([$userId]);
+            $passwordHash = $statement->fetchColumn();
+            if ($passwordHash === false) {
+                throw new \OutOfBoundsException('User not found.');
+            }
+
+            $newPassword = (string) ($profile['new_password'] ?? '');
+            if ($newPassword !== '') {
+                $currentPassword = (string) ($profile['current_password'] ?? '');
+                if (!password_verify($currentPassword, (string) $passwordHash)) {
+                    throw new \InvalidArgumentException('Your current password is incorrect.');
+                }
+                $statement = $pdo->prepare(
+                    'UPDATE users
+                     SET username = ?, email = ?, first_name = ?, last_name = ?, password_hash = ?
+                     WHERE user_id = ?'
+                );
+                $statement->execute([
+                    $profile['username'],
+                    $profile['email'],
+                    $profile['first_name'],
+                    $profile['last_name'],
+                    password_hash($newPassword, PASSWORD_DEFAULT),
+                    $userId,
+                ]);
+            } else {
+                $statement = $pdo->prepare(
+                    'UPDATE users SET username = ?, email = ?, first_name = ?, last_name = ?
+                     WHERE user_id = ?'
+                );
+                $statement->execute([
+                    $profile['username'],
+                    $profile['email'],
+                    $profile['first_name'],
+                    $profile['last_name'],
+                    $userId,
+                ]);
+            }
+            $pdo->commit();
+        } catch (\Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     public static function discover(int $viewerId): array
     {
         $statement = Database::connection()->prepare(

@@ -1,6 +1,8 @@
 # Dagan mobile
 
-Flutter client for the Dagan PHP API. Create an account on the website, then sign in here.
+Flutter client for the Dagan PHP API. Create an account in the app or on the website, then sign in. Edit your profile and change your password from the account button. Use Explore to find athletes or view live activities. GPS recording shows a live route map and shares the route only with the selected audience; saving or discarding ends sharing. Activity distances are entered and shown in meters. You can delete your own activities from the activity menu.
+
+The mobile map uses OpenStreetMap tiles. The tile provider receives requests for the approximate map area displayed, not the route coordinates.
 
 Run on the Android emulator from this directory:
 
